@@ -1,0 +1,8 @@
+meta:
+  environment: python
+  toolchain:
+    name: pip
+    version: 3.12
+run:
+  command: python -m app.serve
+  containerPort: 8000
