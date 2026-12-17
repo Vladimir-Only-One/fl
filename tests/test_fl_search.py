@@ -1,6 +1,6 @@
 import unittest
 from bs4 import BeautifulSoup
-from app.fl_search import budget_info, category_url, parse_cards, SourceError
+from app.fl_search import budget_info, category_url, parse_cards, project_subcategories, SourceError
 
 
 class PublicListingTests(unittest.TestCase):
@@ -25,3 +25,14 @@ class PublicListingTests(unittest.TestCase):
         with self.assertRaises(SourceError):
             category_url("https://example.com/projects/category/test/")
         self.assertEqual(budget_info("по договорённости"), ("unknown", None, None))
+
+    def test_subcategory_requires_project_breadcrumb(self):
+        url = "https://www.fl.ru/projects/category/test/sub/"
+        html = """
+        <nav><a href="/projects/category/test/sub/">Sub</a></nav>
+        <div class="col-12 pt-14"><div class="mb-20">
+          <div class="text-13"><a href="/projects/category/test/sub/">Sub</a></div>
+        </div></div>"""
+        soup = BeautifulSoup(html, "html.parser")
+        self.assertEqual(project_subcategories(soup, {url: 42}), {42})
+        self.assertEqual(project_subcategories(BeautifulSoup(html.split("<div")[0], "html.parser"), {url: 42}), set())
