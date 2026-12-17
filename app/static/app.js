@@ -52,7 +52,7 @@ function render(){
  if(!selected){document.querySelector('#content').innerHTML='<div class="panel empty"><h2>Создайте первый поиск</h2><p>Выберите направления и бюджет.</p></div>';return}
  const s=searches.find(x=>x.id===selected);
  document.querySelector('#content').innerHTML='<div class="heading"><div><h1>'+esc(s.name)+'</h1><small>Версия критериев '+s.version+' · Обновлено '+esc(dateText(s.updated_at))+' · Задача '+esc(s.job)+'</small></div><div class="actions"><button id="edit">Изменить</button><button id="refresh">Обновить</button><button id="remove" class="danger">Удалить</button></div></div>'+
- '<div class="notice">Источник FL.ru отключён. Поиск работает по сохранённым данным. Новые заказы автоматически не загружаются.</div>'+
+ '<div class="notice">FL.ru опрашивается только по кнопке. Загружаются первые страницы выбранных разделов и подразделов.</div>'+
  '<details class="panel filters" '+(filters.size?'open':'')+'><summary>Фильтры результатов</summary><form id="filterForm" class="stack"><div class="grid">'+
  field('Текст','q')+field('Заметка','note')+field('Раздел','category','select',catalog.map(c=>[c.id,c.name]))+
  field('Подраздел','subcategory','select',catalog.flatMap(c=>c.subcategories.map(s=>[s.id,c.name+' / '+s.name])))+
@@ -68,7 +68,12 @@ function render(){
  '<div class="heading"><span id="count" class="muted"></span><a id="csv">Скачать CSV</a></div><div id="results"></div>';
  document.querySelector('#edit').onclick=()=>editor(s);
  document.querySelector('#remove').onclick=guard(async()=>{if(confirm('Удалить поиск и его результаты?')){await api('/api/searches/'+s.id,'DELETE');selected=null;filters=new URLSearchParams();syncUrl();await reload()}});
- document.querySelector('#refresh').onclick=guard(async()=>{await api('/api/searches/'+s.id+'/refresh','POST');toast('Пересчёт поставлен в очередь');setTimeout(()=>{if(selected===s.id)loadResults().catch(e=>toast(e.message))},1500)});
+ document.querySelector('#refresh').textContent='Найти на FL.ru';
+ document.querySelector('#refresh').onclick=guard(async e=>{
+  const button=e.currentTarget;button.disabled=true;button.textContent='Поиск…';
+  try{const r=await api('/api/searches/'+s.id+'/fetch','POST');toast('Получено: '+r.received+' · По фильтрам: '+r.matched);if(selected===s.id){page=1;await loadResults()}}
+  finally{button.disabled=false;button.textContent='Найти на FL.ru'}
+ });
  document.querySelector('#filterForm').onsubmit=guard(async e=>{e.preventDefault();filters=new URLSearchParams();for(const [k,v] of new FormData(e.target))if(v!=='')filters.set(k,v);page=1;syncUrl();await loadResults()});
  document.querySelector('#clear').onclick=()=>{filters=new URLSearchParams();page=1;syncUrl();render()};
  loadResults().catch(e=>toast(e.message));
