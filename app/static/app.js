@@ -52,7 +52,7 @@ function render(){
  if(!selected){document.querySelector('#content').innerHTML='<div class="panel empty"><h2>Создайте первый поиск</h2><p>Выберите направления и бюджет.</p></div>';return}
  const s=searches.find(x=>x.id===selected);
  document.querySelector('#content').innerHTML='<div class="heading"><div><h1>'+esc(s.name)+'</h1><small>Версия критериев '+s.version+' · Обновлено '+esc(dateText(s.updated_at))+' · Задача '+esc(s.job)+'</small></div><div class="actions"><button id="edit">Изменить</button><button id="refresh">Обновить</button><button id="remove" class="danger">Удалить</button></div></div>'+
- '<div class="notice">FL.ru опрашивается только по кнопке. Загружаются первые страницы выбранных разделов и подразделов.</div>'+
+ '<div class="notice">FL.ru опрашивается только по кнопке. Для подразделов проверяются карточки первых страниц разделов, до 25 за запрос.</div>'+
  '<details class="panel filters" '+(filters.size?'open':'')+'><summary>Фильтры результатов</summary><form id="filterForm" class="stack"><div class="grid">'+
  field('Текст','q')+field('Заметка','note')+field('Раздел','category','select',catalog.map(c=>[c.id,c.name]))+
  field('Подраздел','subcategory','select',catalog.flatMap(c=>c.subcategories.map(s=>[s.id,c.name+' / '+s.name])))+
@@ -71,7 +71,16 @@ function render(){
  document.querySelector('#refresh').textContent='Найти на FL.ru';
  document.querySelector('#refresh').onclick=guard(async e=>{
   const button=e.currentTarget;button.disabled=true;button.textContent='Поиск…';
-  try{const r=await api('/api/searches/'+s.id+'/fetch','POST');toast('Получено: '+r.received+' · По фильтрам: '+r.matched);if(selected===s.id){page=1;await loadResults()}}
+  try{
+   let offset=0,r;
+   do{
+    r=await api('/api/searches/'+s.id+'/fetch?offset='+offset,'POST');
+    offset=r.next_offset;
+    if(offset!==null)button.textContent='Проверено '+offset+'…';
+   }while(offset!==null && selected===s.id);
+   toast('По фильтрам: '+r.matched+(r.limited?' · Проверено до 25 карточек':''));
+   if(selected===s.id){page=1;await loadResults()}
+  }
   finally{button.disabled=false;button.textContent='Найти на FL.ru'}
  });
  document.querySelector('#filterForm').onsubmit=guard(async e=>{e.preventDefault();filters=new URLSearchParams();for(const [k,v] of new FormData(e.target))if(v!=='')filters.set(k,v);page=1;syncUrl();await loadResults()});
