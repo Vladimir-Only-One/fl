@@ -280,6 +280,17 @@ def refresh(sid: int, user=Depends(current), db=Depends(db_session)):
     db.commit()
     return {"status": "pending", "source": "disabled"}
 
+@app.post("/api/searches/{sid}/fetch")
+def fetch_from_fl(sid: int, user=Depends(current), db=Depends(db_session)):
+    from app.fl_search import fetch_search, SourceError
+    row = owned(db, sid, user.id)
+    limit(("fl-fetch", user.id), 1, 30)
+    try:
+        return fetch_search(db, row)
+    except SourceError as exc:
+        db.rollback()
+        fail(502, str(exc))
+
 @app.get("/api/searches/{sid}/status")
 def status(sid: int, user=Depends(current), db=Depends(db_session)):
     row = owned(db, sid, user.id)
