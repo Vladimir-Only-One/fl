@@ -4,7 +4,9 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{ROOT / '.local.sqlite3'}")
+DATA_DIR = Path("/data")
+DEFAULT_DB = DATA_DIR / "fl.sqlite3" if os.name == "posix" and DATA_DIR.is_dir() else ROOT / ".local.sqlite3"
+DATABASE_URL = os.getenv("DATABASE_URL") or f"sqlite:///{DEFAULT_DB}"
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg://", 1)
 elif DATABASE_URL.startswith("postgresql://"):
