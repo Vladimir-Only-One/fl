@@ -281,12 +281,14 @@ def refresh(sid: int, user=Depends(current), db=Depends(db_session)):
     return {"status": "pending", "source": "disabled"}
 
 @app.post("/api/searches/{sid}/fetch")
-def fetch_from_fl(sid: int, user=Depends(current), db=Depends(db_session)):
+def fetch_from_fl(sid: int, offset: int = 0, user=Depends(current), db=Depends(db_session)):
     from app.fl_search import fetch_search, SourceError
+    if offset < 0 or offset > 25:
+        fail(422, "Некорректное смещение")
     row = owned(db, sid, user.id)
-    limit(("fl-fetch", user.id), 1, 30)
+    limit(("fl-fetch", user.id), 12, 60)
     try:
-        return fetch_search(db, row)
+        return fetch_search(db, row, offset)
     except SourceError as exc:
         db.rollback()
         fail(502, str(exc))
