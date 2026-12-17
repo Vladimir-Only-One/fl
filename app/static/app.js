@@ -5,7 +5,8 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 function toast(msg){const t=document.querySelector('#toast');t.textContent=msg;t.style.display='block';clearTimeout(t.timer);t.timer=setTimeout(()=>t.style.display='none',4500)}
 async function api(path,method='GET',data){
  const r=await fetch(path,{method,headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-Token':csrf},body:data===undefined?undefined:JSON.stringify(data)});
- const j=await r.json();if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:'Проверьте введённые данные');return j;
+ let j;try{j=await r.json()}catch{throw Error('Ошибка сервера ('+r.status+'). Попробуйте позже или проверьте логи приложения.')}
+ if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:'Проверьте введённые данные');return j;
 }
 function guard(fn){return async e=>{try{await fn(e)}catch(err){toast(err.message)}}}
 function showModal(html){body.innerHTML=html;modal.showModal();body.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>modal.close())}
