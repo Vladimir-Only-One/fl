@@ -1,7 +1,9 @@
 import csv
 import io
+import os
 import secrets
 import time
+from contextlib import asynccontextmanager
 from collections import defaultdict, deque
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -13,11 +15,30 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, delete, text
 from sqlalchemy.exc import IntegrityError
 from app import config
-from app.db import db_session, now
+from app.db import db_session, now, engine, Session
 from app.models import *
 from app.security import *
 
-app = FastAPI(title="Заказы FL", version="1.0")
+@asynccontextmanager
+async def lifespan(app):
+    # Initialize the same database used by request handlers, regardless of launcher.
+    from alembic import command
+    from alembic.config import Config
+    from app.seed import seed
+    import logging
+
+    if os.getenv("AUTO_INIT_DB", "1") == "1":
+        migration = Config(str(config.ROOT / "alembic.ini"))
+        migration.set_main_option("script_location", str(config.ROOT / "alembic"))
+        command.upgrade(migration, "head")
+        with Session() as db:
+            seed(db)
+    with Session() as db:
+        db.execute(select(User.id).limit(1))
+    logging.getLogger("uvicorn.error").info("Database initialized (%s)", engine.dialect.name)
+    yield
+
+app = FastAPI(title="Заказы FL", version="1.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=config.ROOT / "app/static"), name="static")
 templates = Jinja2Templates(directory=config.ROOT / "app/templates")
 attempts = defaultdict(deque)
